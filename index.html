@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>比例接龍：比與比例式互動探究遊戲</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{ --ink:#0f172a; --a:#2563eb; --b:#ea580c; }
+  html,body{ font-family:'Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif; color:var(--ink); background:#f1f5f9; }
+  body{ font-size:18px; }
+  button{ touch-action:manipulation; }
+  .btn{ display:inline-flex; align-items:center; gap:.4rem; padding:.65rem 1.1rem; border-radius:.9rem; font-weight:800; border:3px solid var(--ink); box-shadow:0 4px 0 var(--ink); transition:transform .08s, box-shadow .08s; background:#fff; }
+  .btn:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+  .btn:disabled{ opacity:.4; pointer-events:none; }
+  .btn-blue{ background:#2563eb; color:#fff; } .btn-green{ background:#16a34a; color:#fff; }
+  .btn-yellow{ background:#facc15; } .btn-orange{ background:#f97316; color:#fff; } .btn-gray{ background:#e2e8f0; }
+  .modebtn{ padding:.5rem 1rem; border-radius:.8rem; font-weight:900; color:#334155; }
+  .modebtn.active{ background:#0f172a; color:#fff; }
+  .panel{ background:#fff; border:3px solid var(--ink); border-radius:1.2rem; box-shadow:0 5px 0 rgba(15,23,42,.85); }
+  .tab{ padding:.55rem 1rem; border-radius:.8rem .8rem 0 0; font-weight:800; border:3px solid transparent; border-bottom:none; color:#475569; }
+  .tab.active{ background:#fff; border-color:var(--ink); color:var(--ink); }
+
+  /* 撲克牌 */
+  .pcard{ position:relative; width:64px; height:92px; border-radius:10px; background:#fff; border:3px solid #1e293b; box-shadow:0 3px 0 #1e293b; display:flex; align-items:center; justify-content:center; font-weight:900; user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; flex:none; color:#0f172a; }
+  .pcard.red{ color:#dc2626; }
+  .pcard .corner{ position:absolute; top:3px; left:5px; font-size:13px; line-height:1.05; text-align:center; }
+  .pcard .big{ font-size:34px; line-height:1; }
+  .pcard .val{ position:absolute; bottom:2px; right:5px; font-size:12px; color:#475569; font-weight:800; }
+  .pcard.back{ background:repeating-linear-gradient(45deg,#1d4ed8 0 6px,#3b82f6 6px 12px); cursor:default; }
+  .pcard.dragging{ opacity:.25; }
+  .pcard.mini{ width:44px; height:62px; border-width:2px; box-shadow:0 2px 0 #1e293b; cursor:default; }
+  .pcard.mini .big{ font-size:22px; } .pcard.mini .corner,.pcard.mini .val{ display:none; }
+  @media (min-width:1100px){ .pcard{ width:74px; height:106px; } .pcard .big{ font-size:40px; } }
+  .ghost{ position:fixed; pointer-events:none; z-index:9999; transform:rotate(6deg) scale(1.1); box-shadow:0 12px 24px rgba(0,0,0,.35); }
+
+  .slot{ position:relative; width:84px; height:118px; border:3px dashed #64748b; border-radius:14px; display:flex; align-items:center; justify-content:center; background:#f8fafc; }
+  @media (min-width:1100px){ .slot{ width:94px; height:130px; } }
+  .slot .slot-label{ position:absolute; top:-1.6rem; left:0; right:0; text-align:center; font-size:15px; font-weight:900; }
+  .slot.s0{ border-color:var(--a); background:#eff6ff; } .slot.s1{ border-color:var(--b); background:#fff7ed; }
+  .slot.s0 .slot-label{ color:var(--a); } .slot.s1 .slot-label{ color:var(--b); }
+  .drop-hover{ outline:5px solid #facc15; outline-offset:3px; }
+  .zone{ min-height:118px; border:3px dashed #cbd5e1; border-radius:16px; padding:.6rem; display:flex; flex-wrap:wrap; gap:.55rem; align-content:flex-start; background:#f8fafc; }
+
+  /* 任務卡 */
+  .tcard{ width:96px; height:112px; border-radius:14px; border:3px solid #0f172a; background:linear-gradient(160deg,#fde68a,#fbbf24); box-shadow:0 4px 0 #0f172a; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; cursor:pointer; flex:none; }
+  .tcard .r{ font-size:30px; letter-spacing:1px; }
+  .tcard .t{ font-size:12px; color:#78350f; }
+  .tcard.sel{ outline:5px solid #2563eb; outline-offset:3px; transform:translateY(-4px); }
+  .tcard.dis{ cursor:default; }
+  .tbig{ width:auto; min-width:200px; height:auto; padding:.4rem 1rem; flex-direction:row; gap:.5rem; cursor:default; }
+  .tbig .num{ width:84px; text-align:center; font-size:46px; }
+  @media (min-width:1100px){ .tbig .num{ width:94px; } }
+  .tbig .num.a{ color:#1d4ed8; } .tbig .num.b{ color:#c2410c; }
+
+  .bar{ height:100%; width:0; transition:width .9s cubic-bezier(.2,.8,.2,1); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:900; font-size:14px; white-space:nowrap; overflow:hidden; }
+  .barA{ background:#2563eb; border-radius:8px 0 0 8px; } .barB{ background:#f97316; border-radius:0 8px 8px 0; }
+  .hintbox{ border:3px solid #f59e0b; background:#fffbeb; border-radius:1rem; }
+  .mul{ color:#7c3aed; font-weight:900; }
+  .shake{ animation:shake .4s; }
+  @keyframes shake{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+  .pop{ animation:pop .35s ease-out; }
+  @keyframes pop{ 0%{transform:scale(.6);opacity:0} 100%{transform:scale(1);opacity:1} }
+  .fall{ position:fixed; top:-40px; z-index:9998; pointer-events:none; animation:fall 2.2s linear forwards; font-size:30px; }
+  @keyframes fall{ to{ transform:translateY(110vh) rotate(540deg); } }
+  .pulse-ring{ animation:ring 1.4s infinite; }
+  @keyframes ring{ 0%{box-shadow:0 0 0 0 rgba(37,99,235,.6)} 100%{box-shadow:0 0 0 14px rgba(37,99,235,0)} }
+  .dot{ width:12px; height:12px; border-radius:99px; display:inline-block; }
+  input[type=range]{ width:100%; height:34px; accent-color:#2563eb; }
+  .key{ font-size:26px; font-weight:900; height:58px; border-radius:.8rem; border:3px solid #0f172a; background:#fff; box-shadow:0 3px 0 #0f172a; }
+  .key:active{ transform:translateY(2px); box-shadow:0 1px 0 #0f172a; }
+  #toast{ transition:opacity .25s, transform .25s; }
+  @media print{ header, #main, #toast{ display:none !important; } #modal{ position:static !important; background:none !important; } #modal .panel{ box-shadow:none; border:none; } .noprint{ display:none !important; } }
+</style>
+</head>
+<body class="min-h-screen">
+
+<header class="sticky top-0 z-40 bg-white border-b-4 border-slate-900">
+  <div class="max-w-7xl mx-auto px-3 py-2 flex flex-wrap items-center gap-3">
+    <div class="flex items-center gap-2 mr-auto">
+      <div class="w-11 h-11 rounded-xl bg-amber-400 border-[3px] border-slate-900 flex items-center justify-center font-black text-lg">2:3</div>
+      <div>
+        <h1 class="text-xl md:text-2xl font-black leading-tight">比例接龍</h1>
+        <p class="text-xs md:text-sm text-slate-600 font-bold">比、最簡整數比與比例式・互動探究</p>
+      </div>
+    </div>
+    <nav class="flex bg-slate-100 rounded-xl p-1 border-2 border-slate-300">
+      <button class="modebtn flex items-center gap-1" data-modebtn="explore" onclick="setMode('explore')"><i data-lucide="flask-conical" class="w-5 h-5"></i>探究實驗區</button>
+      <button class="modebtn flex items-center gap-1" data-modebtn="challenge" onclick="setMode('challenge')"><i data-lucide="swords" class="w-5 h-5"></i>闖關挑戰區</button>
+    </nav>
+    <div class="flex items-center gap-3">
+      <div class="w-40 md:w-52">
+        <div class="flex justify-between text-xs font-black text-slate-700"><span>闖關進度</span><span id="progText">0/5</span></div>
+        <div class="h-4 rounded-full bg-slate-200 border-2 border-slate-900 overflow-hidden"><div id="progBar" class="h-full bg-green-500 transition-all duration-700" style="width:0%"></div></div>
+      </div>
+      <div class="flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-100 border-2 border-amber-500 font-black text-lg"><span class="text-amber-500 text-2xl leading-none">★</span><span id="starText">0</span><span class="text-sm text-slate-500">/15</span></div>
+      <button class="btn btn-yellow !py-2 !px-3 text-base" onclick="openDiag()"><i data-lucide="clipboard-list" class="w-5 h-5"></i>學習診斷</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="max-w-7xl mx-auto px-3 py-4"></main>
+
+<div id="toast" class="fixed left-1/2 bottom-6 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl border-[3px] border-slate-900 font-black text-lg opacity-0 pointer-events-none" style="transform:translate(-50%,20px)"></div>
+<div id="modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-3"></div>
+
+<script>
+/* ============================================================
+   基本資料與工具
+   ============================================================ */
+const VALUES=[1,2,3,4,5,6,8,9,10,12];          // 撲克牌去掉 7、J、K；A=1、Q=12
+const SUITS=['♠','♥','♦','♣'];
+const label=v=>v===1?'A':v===12?'Q':String(v);
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const close=(x,y)=>Math.abs(x-y)<1e-6;
+const fmt=n=>Number.isInteger(n)?String(n):String(Math.round(n*1000)/1000);
+let CID=0;
+const mkCard=(v,s,home)=>({id:'c'+(++CID),v,s:s||pick(SUITS),home});
+const $=id=>document.getElementById(id);
+const main=$('main');
+function icons(){ if(window.lucide) lucide.createIcons(); }
+
+const TASKS=['1:2','2:1','1:3','3:1','2:3','3:2','3:4','4:3','1:4','4:1','2:5','5:2','3:5','5:3','4:5','5:6',
+             '8:2','6:8','9:6','4:6','10:4','6:9','12:8','5:10','2:6','8:6','10:6','12:9'].map(s=>s.split(':').map(Number));
+
+/* 迷思概念 */
+const MIS={
+  order:{name:'前後項順序顛倒',tip:'比的前項、後項有對應順序，2:3 與 3:2 不同。請學生用「直式」把任務與出牌上下對齊（前項對前項、後項對後項）。'},
+  additive:{name:'加法迷思（加同數）',tip:'以為前後項「加同一個數」比例不變（如 2:3→4:5）。可用長條圖說明要「同乘同除」才能保持倍數關係。'},
+  onlyOne:{name:'只改變其中一項',tip:'擴分或約分時只乘（除）了一項。強調「前項、後項要同乘或同除以同一個不為 0 的數」。'},
+  format:{name:'比例式對仗錯誤',tip:'列比例式時同類量沒有上下對齊，倍數用錯。先標單位、對齊欄位，再找「比內」或「比間」倍數。'},
+  calc:{name:'倍數判斷／計算錯誤',tip:'沒有找到正確倍數或計算失誤。可先寫出「×?」，或先把比化成最簡整數比再判斷。'},
+  missed:{name:'漏看可出的牌',tip:'有可完成的任務卻 PASS。鼓勵先化成最簡整數比，再列出 ×2、×3… 的等比清單逐一比對。'}
+};
+const LEVELS=[
+  {id:1,name:'順序很重要',concept:'前項與後項的對應順序',icon:'arrow-left-right'},
+  {id:2,name:'擴分接龍',concept:'前後項同乘一數（擴分）',icon:'maximize-2'},
+  {id:3,name:'約分接龍',concept:'化成最簡整數比（約分）',icon:'minimize-2'},
+  {id:4,name:'比例式找未知',concept:'比例式直式對仗、比內／比間倍數',icon:'table'},
+  {id:5,name:'比例接龍大賽',concept:'綜合：判斷與搜尋相等的比',icon:'trophy'}
+];
+
+/* 學習歷程（localStorage） */
+const KEY='ratioChain_progress_v1';
+function freshP(){const lv={};LEVELS.forEach(l=>lv[l.id]={t:0,e:0,h:0});return {name:'',stars:{},done:{},lv,mis:{order:0,additive:0,onlyOne:0,format:0,calc:0,missed:0},explore:0,start:Date.now()};}
+let P; try{P=JSON.parse(localStorage.getItem(KEY))||freshP();}catch(e){P=freshP();}
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(P));}catch(e){} updateHeader(); }
+function updateHeader(){
+  const done=LEVELS.filter(l=>P.done[l.id]).length;
+  const stars=LEVELS.reduce((s,l)=>s+(P.stars[l.id]||0),0);
+  $('progText').textContent=done+'/5'; $('progBar').style.width=(done/5*100)+'%'; $('starText').textContent=stars;
+}
+function logMis(level,type){ P.lv[level].e++; if(MIS[type]) P.mis[type]++; save(); }
+
+/* 小工具：提示、彈窗、慶祝 */
+let toastT;
+function toast(msg,type='info'){
+  const t=$('toast'); const c={good:'bg-green-400',bad:'bg-rose-300',info:'bg-white',warn:'bg-amber-300'}[type];
+  t.className=`fixed left-1/2 bottom-6 z-50 px-5 py-3 rounded-2xl border-[3px] border-slate-900 font-black text-lg pointer-events-none ${c}`;
+  t.textContent=msg; t.style.opacity=1; t.style.transform='translate(-50%,0)';
+  clearTimeout(toastT); toastT=setTimeout(()=>{t.style.opacity=0;t.style.transform='translate(-50%,20px)';},2200);
+}
+function openModal(html){ const m=$('modal'); m.innerHTML=`<div class="panel max-w-3xl w-full max-h-[92vh] overflow-auto p-5 pop">${html}</div>`; m.classList.remove('hidden'); m.classList.add('flex'); icons(); }
+function closeModal(){ const m=$('modal'); m.classList.add('hidden'); m.classList.remove('flex'); m.innerHTML=''; }
+function celebrate(){ for(let i=0;i<36;i++){ const s=document.createElement('div'); s.className='fall'; s.textContent=pick(['★','⭐','✨','🎉']); s.style.left=Math.random()*100+'vw'; s.style.animationDelay=Math.random()*.8+'s'; s.style.color=pick(['#f59e0b','#2563eb','#16a34a','#ef4444']); document.body.appendChild(s); setTimeout(()=>s.remove(),3200);} }
+const starStr=n=>'<span class="text-amber-500">'+'★'.repeat(n)+'</span><span class="text-slate-300">'+'★'.repeat(3-n)+'</span>';
+
+/* ============================================================
+   卡牌繪製與拖曳（滑鼠＋觸控，Pointer Events）
+   ============================================================ */
+function cardHTML(c,o={}){
+  if(!c) return '';
+  const red=c.s==='♥'||c.s==='♦';
+  return `<div class="pcard ${red?'red':''} ${o.mini?'mini':''} ${o.cls||''}" data-cid="${c.id}" ${o.nodrag?'':'data-drag="1"'}>
+    <div class="corner">${label(c.v)}<br>${c.s}</div><div class="big">${label(c.v)}</div>
+    <div class="val">${c.v===1?'=1':c.v===12?'=12':''}</div></div>`;
+}
+function backHTML(){ return `<div class="pcard back mini"></div>`; }
+function slotHTML(i,card,lab){ return `<div class="slot s${i}" data-drop="slot${i}"><div class="slot-label">${lab||(i?'後項':'前項')}</div>${cardHTML(card)}</div>`; }
+
+const DND={handler:null,d:null};
+function bindDrag(root=document){
+  root.querySelectorAll('[data-drag]').forEach(el=>{ el.onpointerdown=e=>dragStart(e,el); });
+}
+function dragStart(e,el){
+  if(e.button!==undefined && e.button!==0) return;
+  e.preventDefault();
+  const r=el.getBoundingClientRect();
+  DND.d={el,id:el.dataset.cid,x0:e.clientX,y0:e.clientY,ox:e.clientX-r.left,oy:e.clientY-r.top,w:r.width,h:r.height,ghost:null,over:null};
+  window.addEventListener('pointermove',dragMove);
+  window.addEventListener('pointerup',dragEnd);
+  window.addEventListener('pointercancel',dragCancel);
+}
+function dragMove(e){
+  const d=DND.d; if(!d) return;
+  if(!d.ghost){
+    if(Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<7) return;
+    d.ghost=d.el.cloneNode(true); d.ghost.classList.add('ghost'); d.ghost.style.width=d.w+'px'; d.ghost.style.height=d.h+'px';
+    document.body.appendChild(d.ghost); d.el.classList.add('dragging');
+  }
+  d.ghost.style.left=(e.clientX-d.ox)+'px'; d.ghost.style.top=(e.clientY-d.oy)+'px';
+  const t=document.elementFromPoint(e.clientX,e.clientY); const z=t&&t.closest('[data-drop]');
+  if(d.over&&d.over!==z) d.over.classList.remove('drop-hover');
+  if(z){ z.classList.add('drop-hover'); } d.over=z;
+}
+function cleanupDrag(){ window.removeEventListener('pointermove',dragMove); window.removeEventListener('pointerup',dragEnd); window.removeEventListener('pointercancel',dragCancel); }
+function dragEnd(e){
+  const d=DND.d; cleanupDrag(); DND.d=null; if(!d) return;
+  if(d.over) d.over.classList.remove('drop-hover');
+  if(d.ghost){ d.ghost.remove(); d.el.classList.remove('dragging'); if(d.over&&DND.handler) DND.handler.drop(d.id,d.over.dataset.drop); }
+  else if(DND.handler) DND.handler.tap(d.id);
+}
+function dragCancel(){ const d=DND.d; cleanupDrag(); DND.d=null; if(d&&d.ghost){d.ghost.remove();d.el.classList.remove('dragging');} if(d&&d.over) d.over.classList.remove('drop-hover'); }
+
+/* 兩格出牌盤（前項／後項）的通用邏輯 */
+function makeBoard(zones){ return {zones,slots:[null,null]}; }
+function bFind(B,id){ for(const z in B.zones){const i=B.zones[z].findIndex(c=>c.id===id); if(i>=0) return {z,i};} for(let k=0;k<2;k++) if(B.slots[k]&&B.slots[k].id===id) return {slot:k}; return null; }
+function bTake(B,id){ const f=bFind(B,id); if(!f) return null; if(f.slot!==undefined){const c=B.slots[f.slot];B.slots[f.slot]=null;return c;} return B.zones[f.z].splice(f.i,1)[0]; }
+function bReturn(B,c){ if(!c) return; (B.zones[c.home]||Object.values(B.zones)[0]).push(c); }
+function bReturnAll(B){ bReturn(B,B.slots[0]); bReturn(B,B.slots[1]); B.slots=[null,null]; }
+function bDrop(B,id,zone){
+  const f=bFind(B,id); if(!f) return;
+  if(zone.startsWith('slot')){
+    const k=+zone.slice(4); if(f.slot===k) return;
+    const c=bTake(B,id); const old=B.slots[k];
+    if(old){ if(f.slot!==undefined) B.slots[f.slot]=old; else bReturn(B,old); }
+    B.slots[k]=c;
+  } else if(f.slot!==undefined){ bReturn(B,bTake(B,id)); }
+}
+function bTap(B,id){ const f=bFind(B,id); if(!f) return; if(f.slot!==undefined){ bReturn(B,bTake(B,id)); return; } bDrop(B,id,'slot'+(!B.slots[0]?0:1)); }
+
+/* ============================================================
+   診斷：迷思分類與視覺化提示
+   ============================================================ */
+function classify(a,b,x,y){
+  if(x*b===y*a) return 'ok';
+  if(a!==b && x*a===y*b) return 'order';
+  if(x-a===y-b && x!==a) return 'additive';
+  if((x===a)!==(y===b)) return 'onlyOne';
+  return 'calc';
+}
+function multStr(n,d){ const g=gcd(n,d),N=n/g,D=d/g; if(D===1) return '×'+N; if(N===1) return '÷'+D; return '×'+N+'/'+D; }
+function barsHTML(rows){
+  const maxR=Math.max(...rows.map(r=>r.b/r.a)); const u=100/(1+maxR);
+  return rows.map(r=>`<div class="flex items-center gap-2 my-1"><span class="w-20 text-sm font-black shrink-0">${r.label}</span>
+    <div class="flex-1 flex h-9 bg-slate-100 rounded-lg"><div class="bar barA" data-w="${u}%">${r.a}</div><div class="bar barB" data-w="${u*r.b/r.a}%">${r.b}</div></div></div>`).join('');
+}
+function animateBars(root=document){ setTimeout(()=>root.querySelectorAll('[data-w]').forEach(e=>e.style.width=e.dataset.w),40); }
+function vtableHTML(a,b,x,y,top='任務',bot='你出'){
+  const m1=multStr(x,a), m2=multStr(y,b), same=x*b===y*a;
+  return `<div class="inline-grid grid-cols-[auto_70px_20px_70px] gap-x-1 gap-y-1 items-center text-center font-black text-2xl">
+    <div></div><div class="text-base text-blue-700">前項</div><div></div><div class="text-base text-orange-700">後項</div>
+    <div class="text-base pr-2 text-left">${top}</div><div class="text-blue-700">${a}</div><div>:</div><div class="text-orange-700">${b}</div>
+    <div></div><div class="mul text-lg">↓${m1}</div><div></div><div class="mul text-lg">↓${m2}</div>
+    <div class="text-base pr-2 text-left">${bot}</div><div class="text-blue-700">${x}</div><div>:</div><div class="text-orange-700">${y}</div>
+  </div><div class="mt-1 font-black ${same?'text-green-600':'text-rose-600'}">${same?'✔ 前後項變化的倍數相同':'✘ 前項 '+m1+'，後項 '+m2+'：倍數不一樣'}</div>`;
+}
+function ratioHintHTML(a,b,x,y,type){
+  const q={
+    order:'仔細看看：你放的兩張牌和任務卡的「前項、後項」有上下對齊嗎？你的前項 '+x+'，和任務卡的哪一項比較有倍數關係？',
+    additive:'前項、後項都「加上同一個數」，比例會一樣嗎？看看下面的長條圖，後項的長度一樣嗎？',
+    onlyOne:'擴分或約分時，前項和後項要「一起」乘（或除）同一個數喔！',
+    calc:'前項變了幾倍？後項變了幾倍？兩個倍數要一樣才是相等的比。'
+  }[type]||'';
+  return `<div class="hintbox p-4 pop">
+    <div class="flex items-start gap-2 font-black text-lg"><i data-lucide="lightbulb" class="w-6 h-6 text-amber-500 shrink-0"></i><span>提示：${q}</span></div>
+    <div class="grid md:grid-cols-2 gap-4 mt-3 items-center">
+      <div>${vtableHTML(a,b,x,y)}</div>
+      <div><div class="text-sm font-bold text-slate-600 mb-1">把「前項」畫成一樣長，比較「後項」的長度：</div>
+        ${barsHTML([{label:'任務 '+a+':'+b,a,b},{label:'你出 '+x+':'+y,a:x,b:y}])}
+        <div class="text-xs text-slate-500 mt-1">兩條橘色一樣長，兩個比才相等。</div></div>
+    </div></div>`;
+}
+function ladderHTML(a,b,showAll){
+  const g=gcd(a,b),s1=a/g,s2=b/g; const arr=[];
+  for(let k=1;s1*k<=12&&s2*k<=12;k++) if(VALUES.includes(s1*k)&&VALUES.includes(s2*k)) arr.push([s1*k,s2*k,k]);
+  return `<div class="hintbox p-3 pop"><div class="font-black flex items-center gap-2"><i data-lucide="lightbulb" class="w-5 h-5 text-amber-500"></i>等比清單：${a}:${b} 的最簡整數比是 <span class="text-blue-700">${s1}</span>:<span class="text-orange-700">${s2}</span></div>
+    <div class="flex flex-wrap gap-2 mt-2">${arr.map((p,i)=>`<span class="px-3 py-1 rounded-lg bg-white border-2 border-slate-800 font-black">${(showAll||i<2)?p[0]+' : '+p[1]:'? : ?'} <span class="mul text-sm">(×${p[2]})</span></span>`).join('')}</div>
+    <div class="text-sm text-slate-600 mt-1">牌面只有 A(1)~Q(12)，沒有 7、J、K。</div></div>`;
+}
+
+/* ============================================================
+   模式切換
+   ============================================================ */
+const UI={mode:'explore',ex:'scale',screen:'home'};
+function setMode(m){ if(G) G.token++; UI.mode=m; if(m==='challenge') UI.screen='home'; renderMain(); }
+function renderMain(){
+  document.querySelectorAll('[data-modebtn]').forEach(b=>b.classList.toggle('active',b.dataset.modebtn===UI.mode));
+  DND.handler=null;
+  if(UI.mode==='explore') renderExplore(); else renderChallenge();
+  icons(); updateHeader();
+}
+
+/* ============================================================
+   探究實驗區
+   ============================================================ */
+function renderExplore(){
+  const tabs=[['scale','① 等比例拉桿'],['simplify','② 最簡整數比化簡機'],['cards','③ 撲克牌配對實驗']];
+  main.innerHTML=`
+  <div class="panel p-4 mb-4 bg-gradient-to-r from-sky-50 to-amber-50">
+    <div class="flex items-start gap-3"><i data-lucide="sparkles" class="w-7 h-7 text-amber-500 shrink-0"></i>
+    <div><div class="font-black text-xl">探究目標：把比「由橫式改為直式」，看出前項、後項的倍數關係</div>
+    <div class="text-slate-700">「比內」倍數一樣（後項是前項的幾倍）、「比間」倍數一樣（第二組是第一組的幾倍）。格式的對仗很重要！先玩一玩，再到闖關區挑戰「比例接龍」。</div></div></div>
+  </div>
+  <div class="flex flex-wrap gap-1 px-2">${tabs.map(t=>`<button class="tab ${UI.ex===t[0]?'active':''}" onclick="UI.ex='${t[0]}';renderMain()">${t[1]}</button>`).join('')}</div>
+  <div class="panel p-4 !rounded-tl-none" id="exBody"></div>`;
+  ({scale:renderEA,simplify:renderEB,cards:renderEC})[UI.ex]();
+}
+
+/* ---- ① 等比例拉桿 ---- */
+const EA={a:2,b:3,k:1,trap:false};
+function stepper(id,val,min,max,fn,color){
+  return `<div class="flex items-center gap-2"><button class="btn !px-3 !py-1 text-2xl" onclick="${fn}(-1)">−</button>
+  <div id="${id}" class="w-16 text-center text-4xl font-black ${color||''}">${val}</div><button class="btn !px-3 !py-1 text-2xl" onclick="${fn}(1)">＋</button></div>`;
+}
+function eaA(d){ EA.a=Math.min(10,Math.max(1,EA.a+d)); P.explore++; save(); $('eaa').textContent=EA.a; drawEA(); }
+function eaB(d){ EA.b=Math.min(10,Math.max(1,EA.b+d)); P.explore++; save(); $('eab').textContent=EA.b; drawEA(); }
+function renderEA(){
+  $('exBody').innerHTML=`
+  <div class="grid lg:grid-cols-[340px_1fr] gap-5">
+    <div class="space-y-4">
+      <div class="font-black text-lg">1. 設定一個比</div>
+      <div class="flex items-center gap-3">${stepper('eaa',EA.a,1,10,'eaA','text-blue-700')}<span class="text-4xl font-black">:</span></div>
+      <div>${stepper('eab',EA.b,1,10,'eaB','text-orange-700')}</div>
+      <div class="font-black text-lg">2. 拖動拉桿：前後項同乘 <span id="eak" class="mul text-2xl">${EA.k}</span></div>
+      <input type="range" min="1" max="6" step="1" value="${EA.k}" oninput="EA.k=+this.value;$('eak').textContent=EA.k;drawEA()" onchange="P.explore++;save()">
+      <label class="flex items-center gap-2 font-bold bg-rose-50 border-2 border-rose-300 rounded-xl p-2 cursor-pointer"><input type="checkbox" class="w-6 h-6" ${EA.trap?'checked':''} onchange="EA.trap=this.checked;drawEA()">對照「加法迷思」：前後項都加 (k−1)</label>
+      <div id="eaTable" class="bg-slate-50 rounded-xl border-2 border-slate-300 p-3"></div>
+    </div>
+    <div class="space-y-4">
+      <div><div class="font-black mb-1">線段圖：每一份都放大 k 倍</div><div id="eaTape" class="space-y-2"></div></div>
+      <div><div class="font-black mb-1">座標圖：（前項, 後項）的點</div><div id="eaSvg"></div>
+      <div class="text-sm text-slate-600">藍點＝相等的比，全部落在同一條通過原點的直線上（這就是之後的「正比」）；紅圈＝加法迷思，跑出直線外！</div></div>
+    </div>
+  </div>`;
+  drawEA();
+}
+function drawEA(){
+  const {a,b,k}=EA; const g=gcd(a,b);
+  $('eaTable').innerHTML=`<div class="font-black mb-1">直式對齊</div>
+  <div class="inline-grid grid-cols-[auto_60px_16px_60px_auto] gap-1 text-center font-black text-2xl items-center">
+    <div class="text-base text-left pr-2">原比</div><div class="text-blue-700">${a}</div><div>:</div><div class="text-orange-700">${b}</div><div class="text-sm text-slate-500 pl-2">後項是前項的 ${fmt(b/a)} 倍</div>
+    <div class="text-sm text-left pr-2 text-purple-700">比間</div><div class="mul text-lg">↓×${k}</div><div></div><div class="mul text-lg">↓×${k}</div><div class="text-sm text-purple-700 pl-2">同乘一樣</div>
+    <div class="text-base text-left pr-2">新比</div><div class="text-blue-700">${a*k}</div><div>:</div><div class="text-orange-700">${b*k}</div><div class="text-sm text-slate-500 pl-2">後項是前項的 ${fmt(b/a)} 倍</div>
+    ${EA.trap?`<div class="text-base text-left pr-2 text-rose-600">加法</div><div class="text-rose-600">${a+k-1}</div><div>:</div><div class="text-rose-600">${b+k-1}</div><div class="text-sm text-rose-600 pl-2">變成 ${fmt((b+k-1)/(a+k-1))} 倍 ✘</div>`:''}
+  </div>
+  <div class="mt-2 text-sm font-bold text-slate-700">最簡整數比：<span class="text-blue-700">${a/g}</span> : <span class="text-orange-700">${b/g}</span>　比值 ${a}/${b}${g>1?'＝'+(a/g)+'/'+(b/g):''}</div>`;
+  const maxU=Math.max(a,b)*6;
+  const tape=(n,cls,lab)=>`<div class="flex items-center gap-2"><span class="w-14 font-black text-sm">${lab}</span><div class="flex h-9" style="width:${n*k/maxU*100}%;min-width:2px">${Array.from({length:n},()=>`<div class="flex-1 flex border-2 border-slate-900 ${cls}">${Array.from({length:k},(_,i)=>`<div class="flex-1 ${i?'border-l border-white/70':''}"></div>`).join('')}</div>`).join('')}</div><span class="font-black">${n*k}</span></div>`;
+  $('eaTape').innerHTML=tape(a,'bg-blue-500','前項')+tape(b,'bg-orange-500','後項')+
+    (EA.trap?`<div class="text-sm text-rose-600 font-bold">加法迷思：${a}+${k-1} : ${b}+${k-1} ＝ ${a+k-1} : ${b+k-1}，每一份不再一樣大，形狀就變了。</div>`:'')+
+    `<div class="text-sm text-slate-600">${a} 份 : ${b} 份，每份裡面都有 ${k} 小格 → ${a*k} : ${b*k}</div>`;
+  const M=Math.max(a,b)*6+2, W=460, H=330, pad=34, sx=(W-pad-10)/M, sy=(H-pad-10)/M;
+  const X=v=>pad+v*sx, Y=v=>H-pad-v*sy;
+  let s=`<svg viewBox="0 0 ${W} ${H}" class="w-full max-w-xl bg-white rounded-xl border-2 border-slate-300">`;
+  const step=M>30?10:5;
+  for(let v=0;v<=M;v+=step){ s+=`<line x1="${X(v)}" y1="${Y(0)}" x2="${X(v)}" y2="${Y(M)}" stroke="#e2e8f0"/><line x1="${X(0)}" y1="${Y(v)}" x2="${X(M)}" y2="${Y(v)}" stroke="#e2e8f0"/>
+    <text x="${X(v)}" y="${H-pad+16}" font-size="11" text-anchor="middle" fill="#475569">${v}</text><text x="${pad-6}" y="${Y(v)+4}" font-size="11" text-anchor="end" fill="#475569">${v}</text>`; }
+  s+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(M)}" y2="${Y(0)}" stroke="#0f172a" stroke-width="2"/><line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(M)}" stroke="#0f172a" stroke-width="2"/>
+     <text x="${X(M)}" y="${Y(0)-6}" font-size="13" text-anchor="end" font-weight="900" fill="#1d4ed8">前項</text><text x="${X(0)+6}" y="${Y(M)+12}" font-size="13" font-weight="900" fill="#c2410c">後項</text>`;
+  const ex=b>a?M*a/b:M, ey=b>a?M:M*b/a;
+  s+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(ex)}" y2="${Y(ey)}" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+  for(let i=1;i<=6;i++){ const on=i===k; s+=`<circle cx="${X(a*i)}" cy="${Y(b*i)}" r="${on?10:6}" fill="${on?'#f59e0b':'#2563eb'}" stroke="#0f172a" stroke-width="${on?3:1}"/>`;
+    if(on) s+=`<text x="${X(a*i)+12}" y="${Y(b*i)-10}" font-size="15" font-weight="900">(${a*i}, ${b*i})</text>`;
+    if(EA.trap){ const tx=a+i-1, ty=b+i-1; s+=`<circle cx="${X(tx)}" cy="${Y(ty)}" r="${on?9:6}" fill="none" stroke="#dc2626" stroke-width="${on?3.5:2}"/>`; } }
+  $('eaSvg').innerHTML=s+'</svg>';
+}
+
+/* ---- ② 最簡整數比化簡機 ---- */
+const EB={x0:24,y0:36,x:24,y:36,G:1,steps:[],msg:''};
+function ebSet(x,y){ EB.x0=EB.x=x; EB.y0=EB.y=y; EB.G=1; EB.steps=[]; EB.msg=''; }
+function renderEB(){
+  $('exBody').innerHTML=`
+  <div class="grid lg:grid-cols-[360px_1fr] gap-5">
+    <div class="space-y-3">
+      <div class="font-black text-lg">選擇一個比（1～60）</div>
+      <div class="flex items-center gap-2"><span class="w-12 font-black text-blue-700">前項</span><input type="range" min="1" max="60" value="${EB.x0}" oninput="ebSet(+this.value,EB.y0);drawEB()"></div>
+      <div class="flex items-center gap-2"><span class="w-12 font-black text-orange-700">後項</span><input type="range" min="1" max="60" value="${EB.y0}" oninput="ebSet(EB.x0,+this.value);drawEB()"></div>
+      <div class="flex flex-wrap gap-2">
+        ${[[150,240],[8,2],[6,8],[9,6],[24,36],[45,30]].map(p=>`<button class="btn btn-gray !py-1 !px-3 text-base" onclick="ebSet(${p[0]>60?15:p[0]},${p[1]>60?24:p[1]});renderEB()">${p[0]>60?'150:240→15:24':p[0]+':'+p[1]}</button>`).join('')}
+        <button class="btn btn-gray !py-1 !px-3 text-base" onclick="const g=pick([2,3,4,6]);ebSet(g*pick([1,2,3,4,5]),g*pick([1,2,3,5,7]));renderEB()">🎲 隨機</button>
+      </div>
+      <div class="font-black text-lg pt-2">前項、後項同除以：</div>
+      <div class="grid grid-cols-4 gap-2">${[2,3,5,7].map(d=>`<button class="btn btn-blue justify-center text-2xl" onclick="ebDiv(${d})">÷${d}</button>`).join('')}</div>
+      <button class="btn btn-gray w-full justify-center" onclick="ebSet(EB.x0,EB.y0);drawEB()"><i data-lucide="rotate-ccw" class="w-5 h-5"></i>重新化簡</button>
+    </div>
+    <div>
+      <div id="ebMain"></div>
+      <div class="font-black mt-3 mb-1">分組圖：把所有的點平均分成相同的組，每一組的比就是化簡後的比</div>
+      <div id="ebDots" class="flex flex-wrap gap-2"></div>
+    </div>
+  </div>`;
+  drawEB(); icons();
+}
+function ebDiv(d){
+  P.explore++; save();
+  if(EB.x%d||EB.y%d){ const bad=[EB.x%d?EB.x:null,EB.y%d?EB.y:null].filter(v=>v!==null).join('、');
+    EB.msg=`<span class="text-rose-600">${bad} 不能被 ${d} 整除，${d} 不是公因數，換一個試試看！</span>`; drawEB(); $('ebMain').classList.add('shake'); setTimeout(()=>$('ebMain')&&$('ebMain').classList.remove('shake'),400); return; }
+  EB.steps.push([EB.x,EB.y,d]); EB.x/=d; EB.y/=d; EB.G*=d; EB.msg=''; drawEB();
+  if(gcd(EB.x,EB.y)===1) celebrate();
+}
+function drawEB(){
+  const done=gcd(EB.x,EB.y)===1;
+  $('ebMain').innerHTML=`<div class="flex flex-wrap items-center gap-2 text-3xl font-black">
+    <span class="px-3 py-1 rounded-xl bg-slate-100 border-2 border-slate-800"><span class="text-blue-700">${EB.x0}</span> : <span class="text-orange-700">${EB.y0}</span></span>
+    ${EB.steps.map(s=>`<span class="mul text-xl">÷${s[2]} →</span><span class="px-3 py-1 rounded-xl bg-slate-100 border-2 border-slate-800"><span class="text-blue-700">${s[0]/s[2]}</span> : <span class="text-orange-700">${s[1]/s[2]}</span></span>`).join('')}
+  </div>
+  <div class="mt-2 text-lg font-black">${EB.msg||(done?`<span class="text-green-600">🎉 ${EB.x} 和 ${EB.y} 互質（只剩公因數 1），${EB.x} : ${EB.y} 就是 ${EB.x0} : ${EB.y0} 的最簡整數比！</span>`:`<span class="text-slate-700">${EB.x} 和 ${EB.y} 還有公因數嗎？繼續同除！</span>`)}</div>`;
+  const big=EB.x0+EB.y0>70; const dot=(c)=>`<span class="dot" style="background:${c};${big?'width:9px;height:9px':''}"></span>`;
+  $('ebDots').innerHTML=Array.from({length:EB.G},()=>`<div class="p-2 rounded-xl border-[3px] border-slate-800 bg-white flex flex-col gap-1 pop" style="max-width:${Math.max(70,Math.ceil(Math.sqrt(EB.x+EB.y))*(big?12:16)+20)}px">
+     <div class="flex flex-wrap gap-[3px]">${dot('#2563eb').repeat(EB.x)}</div><div class="flex flex-wrap gap-[3px]">${dot('#f97316').repeat(EB.y)}</div>
+     <div class="text-xs font-black text-center">${EB.x}:${EB.y}</div></div>`).join('')+
+    `<div class="w-full text-sm text-slate-600 font-bold">共 ${EB.G} 組，每組 ${EB.x} 個藍點、${EB.y} 個橘點。</div>`;
+}
+
+/* ---- ③ 撲克牌配對實驗 ---- */
+const EC={a:2,b:3,B:null,showAll:false};
+function ecInit(){ const pool=[]; VALUES.forEach(v=>{pool.push(mkCard(v,'♠','pool'));pool.push(mkCard(v,'♥','pool'));}); EC.B=makeBoard({pool}); }
+function ecSort(){ EC.B.zones.pool.sort((p,q)=>p.v-q.v||p.s.localeCompare(q.s)); }
+function renderEC(){
+  if(!EC.B) ecInit(); ecSort();
+  const [x,y]=EC.B.slots; let fb='<div class="text-slate-500 font-bold">把兩張牌拖進（或點一下放進）「前項」「後項」格子，立即檢查是否與任務卡等比。</div>';
+  if(x&&y){
+    const t=classify(EC.a,EC.b,x.v,y.v);
+    fb= t==='ok'? `<div class="p-4 rounded-xl bg-green-50 border-[3px] border-green-500 pop"><div class="text-2xl font-black text-green-700 mb-2">✔ ${x.v} : ${y.v} ＝ ${EC.a} : ${EC.b}</div>
+      <div class="grid md:grid-cols-2 gap-3 items-center"><div>${vtableHTML(EC.a,EC.b,x.v,y.v,'任務','出牌')}</div><div>${barsHTML([{label:'任務',a:EC.a,b:EC.b},{label:'出牌',a:x.v,b:y.v}])}
+      <div class="text-sm font-bold mt-1">驗算：外項積 ${EC.a}×${y.v}＝${EC.a*y.v}，內項積 ${EC.b}×${x.v}＝${EC.b*x.v}</div></div></div></div>`
+      : ratioHintHTML(EC.a,EC.b,x.v,y.v,t);
+  }
+  const pairs=[]; for(const p of VALUES) for(const q of VALUES) if(p*EC.b===q*EC.a) pairs.push(p+':'+q);
+  $('exBody').innerHTML=`
+  <div class="grid lg:grid-cols-[auto_1fr] gap-6">
+    <div class="flex flex-col items-center gap-3">
+      <div class="font-black">任務卡（可調整）</div>
+      <div class="flex items-center gap-2">
+        <div class="flex flex-col gap-1"><button class="btn !px-2 !py-0" onclick="EC.a=Math.min(12,EC.a+1);renderEC()">▲</button><button class="btn !px-2 !py-0" onclick="EC.a=Math.max(1,EC.a-1);renderEC()">▼</button></div>
+        <div class="tcard tbig"><div class="num a">${EC.a}</div><div class="text-4xl">:</div><div class="num b">${EC.b}</div></div>
+        <div class="flex flex-col gap-1"><button class="btn !px-2 !py-0" onclick="EC.b=Math.min(12,EC.b+1);renderEC()">▲</button><button class="btn !px-2 !py-0" onclick="EC.b=Math.max(1,EC.b-1);renderEC()">▼</button></div>
+      </div>
+      <div class="flex gap-3 mt-6">${slotHTML(0,x)}<div class="self-center text-4xl font-black">:</div>${slotHTML(1,y)}</div>
+      <button class="btn btn-gray" onclick="bReturnAll(EC.B);renderEC()"><i data-lucide="rotate-ccw" class="w-5 h-5"></i>收回</button>
+    </div>
+    <div class="space-y-3">
+      <div class="font-black">牌庫（A=1、Q=12，沒有 7、J、K）</div>
+      <div class="zone" data-drop="pool">${EC.B.zones.pool.map(c=>cardHTML(c)).join('')}</div>
+      <div id="ecFb">${fb}</div>
+      <div><button class="btn btn-gray !py-1 text-base" onclick="EC.showAll=!EC.showAll;renderEC()">${EC.showAll?'隱藏':'顯示'}所有可行的牌組</button>
+      ${EC.showAll?`<div class="mt-2 flex flex-wrap gap-2">${pairs.map(p=>`<span class="px-3 py-1 rounded-lg bg-white border-2 border-slate-700 font-black">${p}</span>`).join('')||'<span class="font-bold text-rose-600">沒有任何牌組可以完成！</span>'}</div>`:''}</div>
+    </div>
+  </div>`;
+  DND.handler={drop:(id,z)=>{bDrop(EC.B,id,z);P.explore++;save();renderEC();},tap:id=>{bTap(EC.B,id);P.explore++;save();renderEC();}};
+  bindDrag($('exBody')); animateBars($('exBody')); icons();
+}
+
+/* ============================================================
+   闖關挑戰區
+   ============================================================ */
+function renderChallenge(){
+  ({home:renderHome,pair:renderPair,l4:renderL4,setup:renderSetup,game:renderGame})[UI.screen]();
+}
+function renderHome(){
+  main.innerHTML=`
+  <div class="panel p-4 mb-4 flex flex-wrap items-center gap-3">
+    <i data-lucide="user" class="w-7 h-7"></i><span class="font-black text-lg">闖關者：</span>
+    <input id="nameIn" class="border-[3px] border-slate-900 rounded-xl px-3 py-2 text-lg font-bold w-56" placeholder="輸入座號或姓名" value="${P.name||''}" onchange="P.name=this.value.trim();save()">
+    <span class="text-slate-600 font-bold">依序闖過五關，最後挑戰「比例接龍大賽」！每關最多 ★★★。</span>
+  </div>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+    ${LEVELS.map(l=>`<div class="panel p-4 flex flex-col gap-2 ${P.done[l.id]?'bg-green-50':''}">
+      <div class="flex items-center justify-between"><span class="text-sm font-black bg-slate-900 text-white rounded-lg px-2 py-1">第 ${l.id} 關</span><i data-lucide="${l.icon}" class="w-7 h-7"></i></div>
+      <div class="text-xl font-black">${l.name}</div><div class="text-sm text-slate-600 font-bold flex-1">${l.concept}</div>
+      <div class="text-2xl">${starStr(P.stars[l.id]||0)}</div>
+      <button class="btn ${l.id===5?'btn-orange':'btn-blue'} justify-center" onclick="startLevel(${l.id})"><i data-lucide="play" class="w-5 h-5"></i>${P.done[l.id]?'再玩一次':'開始'}</button>
+    </div>`).join('')}
+  </div>
+  <div class="panel p-4 mt-4 text-slate-700">
+    <div class="font-black text-lg mb-1 flex items-center gap-2"><i data-lucide="info" class="w-5 h-5"></i>撲克牌比例接龍規則（取自教學活動）</div>
+    <ul class="list-disc pl-6 space-y-1 font-bold">
+      <li>使用<b>兩副</b>撲克牌，取出 7、J、K 不用，其餘 80 張為遊戲卡牌（每種點數 8 張）；A 視為 1、Q 視為 12。</li>
+      <li>每人 6 張手牌；桌面有 4 張任務卡與 4 張公用撲克牌，可以用自己的牌和桌面的牌組合。</li>
+      <li>輪到你時先選 1 張任務卡，至少出 2 張牌，依「前項、後項」正確順序放進遊戲盤兩格，比例要與任務卡相等（如 2:3 可出 2,3、4,6、6,9、8,Q）。同一任務可出很多組。</li>
+      <li>完成後補牌：桌面維持 4 張牌、4 張任務卡，出牌者手牌補回 6 張。沒有牌可出就喊 PASS。</li>
+      <li>有人手牌出完，或所有人都沒牌可出時結束；每出 1 張牌得 1 分。</li>
+    </ul>
+  </div>`;
+}
+function startLevel(n){ if(n<=3) startPair(n); else if(n===4) startL4(); else { UI.screen='setup'; renderMain(); } }
+function finishLevel(n,errors,extra=''){
+  const st=n===5?errors:(errors<=1?3:errors<=3?2:1);
+  P.stars[n]=Math.max(P.stars[n]||0,st); P.done[n]=true; save(); celebrate();
+  const allDone=LEVELS.every(l=>P.done[l.id]);
+  openModal(`<div class="text-center space-y-3"><div class="text-3xl font-black">第 ${n} 關「${LEVELS[n-1].name}」完成！</div>
+    <div class="text-6xl">${starStr(st)}</div>${extra}
+    ${n<5?`<div class="font-bold text-slate-600">本關嘗試錯誤 ${errors} 次</div>`:''}
+    ${allDone?'<div class="p-3 rounded-xl bg-amber-100 border-2 border-amber-500 font-black">🏅 全部關卡完成！可以按「學習診斷」產生學習小結給老師看。</div>':''}
+    <div class="flex flex-wrap justify-center gap-3 pt-2">
+      <button class="btn btn-gray" onclick="closeModal();UI.screen='home';renderMain()"><i data-lucide="arrow-left" class="w-5 h-5"></i>回關卡選單</button>
+      ${n<5?`<button class="btn btn-blue" onclick="closeModal();startLevel(${n+1})">下一關<i data-lucide="play" class="w-5 h-5"></i></button>`:''}
+      ${allDone?`<button class="btn btn-yellow" onclick="openDiag()"><i data-lucide="clipboard-list" class="w-5 h-5"></i>學習診斷</button>`:''}
+    </div></div>`);
+}
+function levelTop(n,cur,total,errors){
+  return `<div class="flex flex-wrap items-center gap-3 mb-3">
+    <button class="btn btn-gray !py-2" onclick="if(G)G.token++;UI.screen='home';renderMain()"><i data-lucide="arrow-left" class="w-5 h-5"></i>關卡</button>
+    <div class="text-2xl font-black">第 ${n} 關：${LEVELS[n-1].name}</div>
+    ${total?`<div class="flex gap-1 ml-auto">${Array.from({length:total},(_,i)=>`<span class="w-5 h-5 rounded-full border-2 border-slate-900 ${i<cur?'bg-green-500':i===cur?'bg-amber-400':'bg-white'}"></span>`).join('')}</div>
+    <div class="font-black text-rose-600">錯誤 ${errors}</div>`:''}
+  </div>`;
+}
+
+/* ---- 第 1～3 關：拖牌配對 ---- */
+let L=null;
+function simplePairs(){ const o=[]; for(const a of VALUES)for(const b of VALUES) if(a!==b&&gcd(a,b)===1) o.push([a,b]); return o; }
+function genPairQ(n){
+  let a,b,vals,avoid=[];
+  if(n===1){
+    [a,b]=pick(simplePairs().filter(p=>p[0]<=10&&p[1]<=10)); vals=[a,b];
+    if(VALUES.includes(a+1)&&VALUES.includes(b+1)) vals.push(a+1,b+1);
+  } else if(n===2){
+    const o=[]; simplePairs().forEach(([p,q])=>{for(let k=2;k<=6;k++) if(VALUES.includes(p*k)&&VALUES.includes(q*k)) o.push([p,q,k]);});
+    let k; [a,b,k]=pick(o); vals=[a*k,b*k]; avoid=[a,b];
+    const tr=b+(a*k-a); if(VALUES.includes(tr)&&!avoid.includes(tr)) vals.push(tr);
+  } else {
+    const o=[]; for(const p of VALUES)for(const q of VALUES) if(p!==q&&gcd(p,q)>1) o.push([p,q]);
+    [a,b]=pick(o); const g=gcd(a,b); vals=[a/g,b/g]; avoid=[a,b];
+    [a/g+1,b/g+1].forEach(v=>{ if(VALUES.includes(v)&&!avoid.includes(v)) vals.push(v); });
+  }
+  let guard=0; while(vals.length<6&&guard++<200){ const v=pick(VALUES); if(!avoid.includes(v)) vals.push(v); }
+  const cards=shuffle(vals).map(v=>mkCard(v,null,'pool'));
+  return {a,b,B:makeBoard({pool:cards}),hint:false,fb:''};
+}
+function startPair(n){ L={n,i:0,total:5,errors:0,q:genPairQ(n)}; UI.screen='pair'; renderMain(); }
+const PAIR_TXT={
+  1:'把兩張牌依照任務卡的順序放進「前項」「後項」格子，讓它們的比與任務卡相等。注意：前項對前項、後項對後項！',
+  2:'任務卡已經是最簡整數比，但桌上沒有一模一樣的牌。找出「前後項同乘同一個數」的兩張牌！',
+  3:'任務卡不是最簡整數比，而且桌上沒有一樣的牌。先想想它的最簡整數比，再找出相等的兩張牌！'
+};
+function renderPair(){
+  const q=L.q, [x,y]=q.B.slots, n=L.n;
+  main.innerHTML=levelTop(n,L.i,L.total,L.errors)+`
+  <div class="panel p-4">
+    <div class="text-lg font-bold mb-4 flex gap-2"><i data-lucide="flag" class="w-6 h-6 text-blue-600 shrink-0"></i>${PAIR_TXT[n]}</div>
+    <div class="grid lg:grid-cols-[auto_1fr] gap-6 items-start">
+      <div class="flex flex-col items-center gap-3 bg-slate-50 rounded-2xl border-2 border-slate-300 p-4">
+        <div class="font-black text-slate-600">遊戲盤（直式）</div>
+        <div class="tcard tbig"><div class="num a">${q.a}</div><div class="text-4xl">:</div><div class="num b">${q.b}</div></div>
+        <div class="flex gap-3 mt-7">${slotHTML(0,x)}<div class="self-center text-4xl font-black">:</div>${slotHTML(1,y)}</div>
+      </div>
+      <div class="space-y-3">
+        <div class="font-black">桌上的牌（拖曳或點一下）</div>
+        <div class="zone" data-drop="pool">${q.B.zones.pool.map(c=>cardHTML(c)).join('')}</div>
+        <div class="flex flex-wrap gap-3">
+          <button class="btn btn-green text-xl" onclick="checkPair()"><i data-lucide="check" class="w-6 h-6"></i>確認出牌</button>
+          <button class="btn btn-yellow" onclick="pairHint()"><i data-lucide="lightbulb" class="w-5 h-5"></i>提示</button>
+          <button class="btn btn-gray" onclick="bReturnAll(L.q.B);renderPair()"><i data-lucide="rotate-ccw" class="w-5 h-5"></i>收回</button>
+        </div>
+        <div id="pairFb">${q.fb}</div>
+      </div>
+    </div>
+  </div>`;
+  DND.handler={drop:(id,z)=>{bDrop(q.B,id,z);renderPair();},tap:id=>{bTap(q.B,id);renderPair();}};
+  bindDrag(main); animateBars(main); icons();
+}
+function pairHint(){
+  const q=L.q, n=L.n; P.lv[n].h++; save();
+  if(n===1) q.fb=`<div class="hintbox p-3 pop font-bold"><div class="font-black">💡 直式對齊</div>任務卡左邊的數 <b class="text-blue-700">${q.a}</b> 是「前項」，要放在藍色格子；右邊的數 <b class="text-orange-700">${q.b}</b> 是「後項」，要放在橘色格子。也可以找前後項同乘一個數的兩張牌。</div>`;
+  else if(n===2) q.fb=ladderHTML(q.a,q.b,false);
+  else { const g=gcd(q.a,q.b); q.fb=`<div class="hintbox p-3 pop font-bold"><div class="font-black">💡 先約分</div>${q.a} 和 ${q.b} 的最大公因數是 <b class="mul">${g}</b>，前項、後項都 ÷${g} 會得到什麼？化簡後再找相等的牌（也可以再同乘一個數）。</div>`; }
+  renderPair();
+}
+function checkPair(){
+  const q=L.q, [x,y]=q.B.slots, n=L.n;
+  if(!x||!y){ toast('請把兩格都放上撲克牌','warn'); return; }
+  P.lv[n].t++;
+  const t=classify(q.a,q.b,x.v,y.v);
+  if(t==='ok'){
+    save(); toast(`答對！${x.v} : ${y.v} ＝ ${q.a} : ${q.b}`,'good');
+    L.i++;
+    if(L.i>=L.total){ renderPair(); setTimeout(()=>finishLevel(n,L.errors),500); return; }
+    q.fb=`<div class="p-3 rounded-xl bg-green-50 border-[3px] border-green-500 pop">${vtableHTML(q.a,q.b,x.v,y.v,'任務','出牌')}</div>`;
+    renderPair(); setTimeout(()=>{ if(UI.screen==='pair'&&L.q===q){ L.q=genPairQ(n); renderPair(); } },1500);
+  } else {
+    L.errors++; logMis(n,t); toast('再想想看！看看下面的提示','bad');
+    q.fb=ratioHintHTML(q.a,q.b,x.v,y.v,t); bReturnAll(q.B); renderPair();
+  }
+}
+
+/* ---- 第 4 關：比例式找未知（直式對仗） ---- */
+const L4BANK=[
+  {ctx:'包水餃：每 5 顆水餃要用 150 g 餡料。600 g 餡料可以包幾顆？',u:['水餃(顆)','餡料(g)'],p:5,q:150,r:null,s:600},
+  {ctx:'冬瓜紅茶：3 杯需要紅茶 750 c.c.，做 5 杯需要紅茶多少 c.c.？',u:['杯數','紅茶(c.c.)'],p:3,q:750,r:5,s:null},
+  {ctx:'油漆：每 4 坪牆壁要用 1 公升油漆，20 坪要用幾公升？',u:['坪數','油漆(L)'],p:4,q:1,r:20,s:null},
+  {ctx:'機車油耗：95 km 用掉 2.5 L 汽油，加滿 8 L 可以騎幾 km？',u:['里程(km)','汽油(L)'],p:95,q:2.5,r:null,s:8},
+  {ctx:'環島：95 km 用掉 2.5 L 汽油，環島 1216 km 需要幾公升？',u:['里程(km)','汽油(L)'],p:95,q:2.5,r:1216,s:null},
+  {ctx:'米果熱量：吃 2 包米果攝取 95 Kcal，吃 6 包攝取多少 Kcal？',u:['包數','熱量(Kcal)'],p:2,q:95,r:6,s:null},
+  {ctx:'檸檬汁：50 g 檸檬原汁配 400 g 水，150 g 原汁要配多少 g 水？',u:['原汁(g)','水(g)'],p:50,q:400,r:150,s:null},
+  {ctx:'速食套餐：炸雞 6 塊配蛋塔 8 個，炸雞 30 塊要配幾個蛋塔？',u:['炸雞(塊)','蛋塔(個)'],p:6,q:8,r:30,s:null},
+  {ctx:'速食套餐：炸雞 6 塊配蛋塔 8 個，蛋塔 24 個要配幾塊炸雞？',u:['炸雞(塊)','蛋塔(個)'],p:6,q:8,r:null,s:24},
+  {ctx:'沖泡飲料：3 匙粉配 20 ml 水，300 ml 水要放幾匙粉？',u:['粉(匙)','水(ml)'],p:3,q:20,r:null,s:300}
+];
+function l4ans(Q){ return Q.r==null? Q.p*Q.s/Q.q : Q.q*Q.r/Q.p; }
+function l4classify(Q,v){
+  const {p,q,r,s}=Q; if(close(v,l4ans(Q))) return 'ok';
+  const add= r==null? p+(s-q) : q+(r-p); if(close(v,add)) return 'additive';
+  const f=r==null? [q*s/p,p*q/s] : [p*r/q,q*p/r]; if(f.some(z=>close(v,z))) return 'format';
+  return 'calc';
+}
+function startL4(){ L={n:4,i:0,total:5,errors:0,list:shuffle(L4BANK.slice()).slice(0,5),input:'',fb:''}; UI.screen='l4'; renderMain(); }
+function renderL4(){
+  const Q=L.list[L.i]; const blankR=Q.r==null;
+  const cell=(v,isBlank,cls)=>isBlank?`<div class="h-16 rounded-xl border-[3px] border-dashed border-purple-600 bg-purple-50 flex items-center justify-center text-3xl font-black text-purple-700 ${L.input?'':'pulse-ring'}">${L.input||'□'}</div>`:`<div class="h-16 flex items-center justify-center text-3xl font-black ${cls}">${fmt(v)}</div>`;
+  main.innerHTML=levelTop(4,L.i,L.total,L.errors)+`
+  <div class="panel p-4">
+    <div class="text-xl font-black mb-4 flex gap-2"><i data-lucide="flag" class="w-6 h-6 text-blue-600 shrink-0"></i>${Q.ctx}</div>
+    <div class="grid lg:grid-cols-[1fr_320px] gap-6 items-start">
+      <div>
+        <div class="font-bold text-slate-600 mb-2">用「直式」列比例式：同一種量要上下對齊（格式的對仗）</div>
+        <div class="inline-grid grid-cols-[90px_150px_30px_150px] gap-2 items-center bg-slate-50 p-4 rounded-2xl border-2 border-slate-300">
+          <div></div><div class="text-center font-black text-blue-700">${Q.u[0]}</div><div></div><div class="text-center font-black text-orange-700">${Q.u[1]}</div>
+          <div class="font-black">第一組</div>${cell(Q.p,false,'text-blue-700')}<div class="text-3xl font-black text-center">:</div>${cell(Q.q,false,'text-orange-700')}
+          <div class="font-black">第二組</div>${cell(Q.r,blankR,'text-blue-700')}<div class="text-3xl font-black text-center">:</div>${cell(Q.s,!blankR,'text-orange-700')}
+        </div>
+        <div id="l4fb" class="mt-4">${L.fb}</div>
+      </div>
+      <div>
+        <div class="grid grid-cols-3 gap-2">
+          ${['7','8','9','4','5','6','1','2','3','.','0','⌫'].map(k=>`<button class="key" onclick="l4key('${k}')">${k}</button>`).join('')}
+        </div>
+        <div class="grid grid-cols-2 gap-2 mt-3">
+          <button class="btn btn-yellow justify-center" onclick="l4hint()"><i data-lucide="lightbulb" class="w-5 h-5"></i>提示</button>
+          <button class="btn btn-green justify-center text-xl" onclick="l4check()"><i data-lucide="check" class="w-6 h-6"></i>確認</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  icons();
+}
+function l4key(k){ if(k==='⌫') L.input=L.input.slice(0,-1); else if(L.input.length<8){ if(k==='.'&&L.input.includes('.')) return; L.input+=k; } renderL4(); }
+function l4hintHTML(Q,lead){
+  const blankR=Q.r==null; const [k1,k2]=Q.u;
+  const between= blankR? `第二組的 ${k2} 是第一組的 ${fmt(Q.s)} ÷ ${fmt(Q.q)} ＝ <b class="mul">${fmt(Q.s/Q.q)}</b> 倍，所以 ${k1} 也要 ×${fmt(Q.s/Q.q)}`
+                        : `第二組的 ${k1} 是第一組的 ${fmt(Q.r)} ÷ ${fmt(Q.p)} ＝ <b class="mul">${fmt(Q.r/Q.p)}</b> 倍，所以 ${k2} 也要 ×${fmt(Q.r/Q.p)}`;
+  const within= `第一組的 ${k2} 是 ${k1} 的 ${fmt(Q.q)} ÷ ${fmt(Q.p)} ＝ <b class="mul">${fmt(Q.q/Q.p)}</b> 倍，第二組也要一樣（${blankR?`□ × ${fmt(Q.q/Q.p)} ＝ ${fmt(Q.s)}`:`${fmt(Q.r)} × ${fmt(Q.q/Q.p)} ＝ □`}）`;
+  return `<div class="hintbox p-4 pop space-y-2"><div class="font-black text-lg flex gap-2"><i data-lucide="lightbulb" class="w-6 h-6 text-amber-500 shrink-0"></i>${lead}</div>
+    <div class="font-bold">↕ <span class="text-purple-700">比間（上下兩組）倍數一樣：</span>${between}</div>
+    <div class="font-bold">↔ <span class="text-purple-700">比內（同一組）倍數一樣：</span>${within}</div>
+    <div class="text-sm text-slate-600">選一個好算的倍數試試看！</div></div>`;
+}
+function l4hint(){ P.lv[4].h++; save(); L.fb=l4hintHTML(L.list[L.i],'兩條路都可以找到答案：'); renderL4(); }
+function l4check(){
+  const Q=L.list[L.i]; if(!L.input){ toast('請先輸入答案','warn'); return; }
+  const v=parseFloat(L.input); P.lv[4].t++; const t=l4classify(Q,v);
+  if(t==='ok'){
+    save(); toast('答對了！比例式對仗正確 🎉','good'); L.i++; L.input=''; L.fb='';
+    if(L.i>=L.total){ setTimeout(()=>finishLevel(4,L.errors),300); return; }
+    renderL4();
+  } else {
+    L.errors++; logMis(4,t);
+    const lead={additive:`你是不是用了「加法」？${fmt(v)} 是加上相同的差得到的。比例要用「乘法倍數」喔！`,
+      format:'倍數用到別的欄位了！檢查一下：同一種量要上下對齊，倍數要乘在對的那一欄。',
+      calc:'答案還不對，先找出倍數再計算看看：'}[t];
+    toast('再試一次！','bad'); L.fb=l4hintHTML(Q,lead); L.input=''; renderL4();
+  }
+}
+
+/* ---- 第 5 關：比例接龍大賽（撲克牌遊戲） ---- */
+let G=null;
+const SETUP={seats:[{type:'human',name:''},{type:'bot',name:'電腦小明'},{type:'bot',name:'電腦小華'},{type:'bot',name:'電腦小美'}],rounds:1,level:'normal',decks:2};
+function renderSetup(){
+  SETUP.seats[0].name=SETUP.seats[0].name||P.name||'我';
+  main.innerHTML=levelTop(5)+`
+  <div class="panel p-5 grid lg:grid-cols-2 gap-6">
+    <div class="space-y-3">
+      <div class="text-xl font-black flex items-center gap-2"><i data-lucide="users" class="w-6 h-6"></i>玩家設定（2～4 人）</div>
+      ${SETUP.seats.map((s,i)=>`<div class="flex flex-wrap items-center gap-2">
+        <span class="w-14 font-black">座位${i+1}</span>
+        <select class="border-[3px] border-slate-900 rounded-xl px-2 py-2 font-bold text-lg" onchange="SETUP.seats[${i}].type=this.value;renderSetup()">
+          <option value="human" ${s.type==='human'?'selected':''}>玩家</option><option value="bot" ${s.type==='bot'?'selected':''}>電腦</option>${i>0?`<option value="off" ${s.type==='off'?'selected':''}>不參加</option>`:''}
+        </select>
+        ${s.type!=='off'?`<input class="border-[3px] border-slate-900 rounded-xl px-2 py-2 font-bold text-lg w-40" value="${s.name}" onchange="SETUP.seats[${i}].name=this.value">`:''}
+      </div>`).join('')}
+      <div class="text-sm text-slate-600 font-bold">一台平板分組遊戲：可把座位設為「玩家」輪流操作；個人練習：與電腦對戰。</div>
+      <div class="flex flex-wrap gap-4 pt-2">
+        <label class="font-black">局數 <select class="border-[3px] border-slate-900 rounded-xl px-2 py-1 font-bold" onchange="SETUP.rounds=+this.value"><option value="1" ${SETUP.rounds===1?'selected':''}>1 局</option><option value="3" ${SETUP.rounds===3?'selected':''}>3 局</option></select></label>
+        <label class="font-black">撲克牌 <select class="border-[3px] border-slate-900 rounded-xl px-2 py-1 font-bold" onchange="SETUP.decks=+this.value"><option value="2" ${SETUP.decks===2?'selected':''}>兩副（80 張）</option><option value="1" ${SETUP.decks===1?'selected':''}>一副（40 張）</option></select></label>
+        <label class="font-black">電腦難度 <select class="border-[3px] border-slate-900 rounded-xl px-2 py-1 font-bold" onchange="SETUP.level=this.value"><option value="easy" ${SETUP.level==='easy'?'selected':''}>簡單</option><option value="normal" ${SETUP.level==='normal'?'selected':''}>普通</option></select></label>
+      </div>
+      <button class="btn btn-orange text-xl mt-2" onclick="newGame()"><i data-lucide="play" class="w-6 h-6"></i>開始比例接龍！</button>
+    </div>
+    <div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4">
+      <div class="font-black text-lg mb-2">怎麼玩？</div>
+      <ol class="list-decimal pl-6 space-y-1 font-bold">
+        <li>點一張<span class="bg-amber-300 px-1 rounded">任務卡</span>（例如 2 : 3）。</li>
+        <li>從手牌或桌面拖 2 張牌到「前項」「後項」格子（順序要對！）。</li>
+        <li>按「確認這組」。同一張任務卡可以連續出很多組。</li>
+        <li>按「完成任務」結束回合；沒有牌可出就按 PASS。</li>
+        <li>每出 1 張牌得 1 分（桌面的牌也算）。</li>
+      </ol>
+      <div class="mt-3 font-bold">例：任務 8 : 2 → 可出 4 , A（4:1）或 8 , 2 或 Q , 3 ……</div>
+      <div class="mt-3 font-black">★ 星星：拿第一名 ★★★、第二名 ★★、完成比賽 ★</div>
+    </div>
+  </div>`;
+}
+function newGame(){
+  const seats=SETUP.seats.filter(s=>s.type!=='off');
+  if(seats.length<2){ toast('至少要 2 位玩家','warn'); return; }
+  if(!seats.some(s=>s.type==='human')){ toast('至少要 1 位真人玩家','warn'); return; }
+  G={token:(G?G.token:0)+1,round:1,rounds:SETUP.rounds,level:SETUP.level,decks:SETUP.decks||2,errors:0,
+     players:seats.map((s,i)=>({name:s.name||('玩家'+(i+1)),human:s.type==='human',hand:[],score:0,total:0,rs:[]}))};
+  UI.screen='game'; dealRound();
+}
+function dealRound(){
+  G.deck=[]; for(let d=0;d<G.decks;d++) SUITS.forEach(s=>VALUES.forEach(v=>G.deck.push(mkCard(v,s,'deck')))); shuffle(G.deck);
+  G.taskDeck=shuffle(TASKS.map(t=>t.slice()));
+  G.players.forEach(p=>{ p.hand=[]; p.score=0; for(let i=0;i<6;i++) p.hand.push(Object.assign(G.deck.pop(),{home:'hand'})); });
+  G.table=[]; for(let i=0;i<4;i++) G.table.push(Object.assign(G.deck.pop(),{home:'table'}));
+  G.tasks=[]; for(let i=0;i<4;i++) G.tasks.push(G.taskDeck.shift());
+  G.turn=Math.floor(Math.random()*G.players.length); G.passes=0; G.over=false; G.log=[]; G.viewer=G.players.findIndex(p=>p.human);
+  G.log.unshift(`第 ${G.round} 局開始，由 ${G.players[G.turn].name} 先出牌（猜拳決定）。`);
+  startTurn();
+}
+const curP=()=>G.players[G.turn];
+function startTurn(){
+  if(G.over) return;
+  const p=curP(); G.sel=null; G.staged=[]; G.hint=''; G.msg='';
+  if(p.human){ G.viewer=G.turn; }
+  G.B=makeBoard({hand:G.players[G.viewer].hand,table:G.table});
+  G.curtain=p.human && G.players.filter(q=>q.human).length>1;
+  renderGame();
+  if(!p.human){ G.B=makeBoard({hand:p.hand,table:G.table}); aiTurn(G.token); }
+}
+function endTurn(){ G.turn=(G.turn+1)%G.players.length; startTurn(); }
+function greedy(t,pool,max){
+  const [a,b]=t; let rest=pool.slice(); const out=[];
+  while(out.length<max){
+    const cand=[];
+    for(let i=0;i<rest.length;i++) for(let j=0;j<rest.length;j++) if(i!==j&&rest[i].c.v*b===rest[j].c.v*a) cand.push([i,j,rest[i].h+rest[j].h]);
+    if(!cand.length) break;
+    cand.sort((u,v)=>v[2]-u[2]); const [i,j]=cand[0];
+    out.push([rest[i].c,rest[j].c]); rest=rest.filter((_,k)=>k!==i&&k!==j);
+  }
+  return out;
+}
+function plan(p,max){
+  const pool=[...p.hand.map(c=>({c,h:1})),...G.table.map(c=>({c,h:0}))]; const opts=[];
+  G.tasks.forEach((t,ti)=>{ const pr=greedy(t,pool,max); if(pr.length) opts.push({ti,pairs:pr}); });
+  if(!opts.length) return null;
+  if(max===1) return pick(opts);
+  const best=Math.max(...opts.map(o=>o.pairs.length)); return pick(opts.filter(o=>o.pairs.length===best));
+}
+async function aiTurn(tok){
+  const p=curP(); await sleep(900); if(tok!==G.token) return;
+  const pl=plan(p,G.level==='easy'?1:99);
+  if(!pl){ G.msg=`${p.name}：PASS！`; G.log.unshift(`${p.name} 沒有牌可以出，PASS。`); G.passes++; renderGame(); await sleep(1100); if(tok!==G.token) return;
+    if(G.passes>=G.players.length) return endRound('所有玩家都沒有牌可以出了'); return endTurn(); }
+  G.sel=pl.ti; G.msg=`${p.name} 選了任務卡 ${G.tasks[pl.ti].join(' : ')}`; renderGame(); await sleep(900); if(tok!==G.token) return;
+  for(const pr of pl.pairs){
+    pr.forEach(c=>{ let i=p.hand.indexOf(c); if(i>=0) p.hand.splice(i,1); else { i=G.table.indexOf(c); if(i>=0) G.table.splice(i,1); } });
+    G.B.slots=[pr[0],pr[1]]; renderGame(); await sleep(1200); if(tok!==G.token) return;
+    G.staged.push(pr); G.B.slots=[null,null]; renderGame(); await sleep(350); if(tok!==G.token) return;
+  }
+  completeTask();
+}
+function completeTask(){
+  const p=curP(), t=G.tasks[G.sel], n=G.staged.length*2;
+  p.score+=n;
+  G.log.unshift(`${p.name} 完成任務 ${t.join(':')}：${G.staged.map(s=>label(s[0].v)+','+label(s[1].v)).join('／')}，得 ${n} 分。`);
+  G.taskDeck.push(t); G.tasks[G.sel]=G.taskDeck.shift();
+  while(G.table.length<4&&G.deck.length) G.table.push(Object.assign(G.deck.pop(),{home:'table'}));
+  while(p.hand.length<6&&G.deck.length) p.hand.push(Object.assign(G.deck.pop(),{home:'hand'}));
+  G.passes=0;
+  if(p.hand.length===0) return endRound(`${p.name} 的手牌出完了！`);
+  endTurn();
+}
+/* 真人玩家操作 */
+function gSelTask(i){
+  if(!curP().human||G.curtain) return;
+  if(G.staged.length){ toast('已經出牌了，請繼續出這張任務卡或按「完成任務」','warn'); return; }
+  G.sel=i; G.hint=''; renderGame();
+}
+function gCheck(){
+  if(G.sel==null){ toast('先點選一張任務卡','warn'); return; }
+  const [x,y]=G.B.slots; if(!x||!y){ toast('請把兩格都放上撲克牌','warn'); return; }
+  const [a,b]=G.tasks[G.sel]; const t=classify(a,b,x.v,y.v); P.lv[5].t++;
+  if(t==='ok'){ G.staged.push([x,y]); G.B.slots=[null,null]; G.hint=''; save(); toast(`正確！${x.v}:${y.v} ＝ ${a}:${b}，可以再出一組或按完成任務`,'good'); }
+  else { G.errors++; logMis(5,t); bReturnAll(G.B); G.hint=ratioHintHTML(a,b,x.v,y.v,t); toast('這兩張牌的比不相等喔！','bad'); }
+  renderGame();
+}
+function gDone(){
+  if(!G.staged.length){ toast('還沒有成功出任何一組牌','warn'); return; }
+  bReturnAll(G.B); completeTask();
+}
+function gPass(){
+  if(G.staged.length){ toast('你已經出牌了，請按「完成任務」','warn'); return; }
+  bReturnAll(G.B);
+  const p=curP(); const can=plan(p,1);
+  if(can){ P.mis.missed++; save(); G.log.unshift(`${p.name} PASS（其實可以完成任務 ${G.tasks[can.ti].join(':')}）`); toast(`其實可以完成任務「${G.tasks[can.ti].join(' : ')}」喔！下次仔細找找`,'warn'); }
+  else G.log.unshift(`${p.name} 沒有牌可以出，PASS。`);
+  G.passes++;
+  if(G.passes>=G.players.length) return endRound('所有玩家都沒有牌可以出了');
+  endTurn();
+}
+function gHint(){ if(G.sel==null){ toast('先點選一張任務卡','warn'); return; } P.lv[5].h++; save(); const [a,b]=G.tasks[G.sel]; G.hint=ladderHTML(a,b,true); renderGame(); }
+function endRound(reason){
+  G.over=true; G.token++;
+  G.players.forEach(p=>{ p.total+=p.score; p.rs.push(p.score); });
+  renderGame();
+  const last=G.round>=G.rounds;
+  const sorted=G.players.slice().sort((p,q)=>q.total-p.total);
+  let extra='', stars=1;
+  if(last){
+    const humans=G.players.filter(p=>p.human); const rankOf=p=>1+G.players.filter(q=>q.total>p.total).length;
+    const best=Math.min(...humans.map(rankOf)); stars=best===1?3:best===2?2:1;
+  }
+  const table=`<table class="w-full text-lg font-bold border-[3px] border-slate-900 rounded-xl overflow-hidden"><tr class="bg-slate-900 text-white"><th class="p-2">玩家</th>${G.players[0].rs.map((_,i)=>`<th>第${i+1}局</th>`).join('')}<th>總分</th></tr>
+    ${sorted.map((p,i)=>`<tr class="${i?'':'bg-amber-100'} border-t-2 border-slate-300 text-center"><td class="p-2">${i===0?'🏆 ':''}${p.name}${p.human?'':' 🤖'}</td>${p.rs.map(s=>`<td>${s}</td>`).join('')}<td class="font-black text-2xl">${p.total}</td></tr>`).join('')}</table>`;
+  const body=`<div class="text-center space-y-3"><div class="text-2xl font-black">第 ${G.round} 局結束：${reason}</div>${table}
+    ${last?'':`<button class="btn btn-orange text-xl" onclick="closeModal();G.round++;G.token++;dealRound()"><i data-lucide="play" class="w-6 h-6"></i>開始第 ${G.round+1} 局</button>`}</div>`;
+  if(last){ setTimeout(()=>finishLevel(5,stars,body.replace('<div class="text-center space-y-3">','<div class="space-y-3">')),600); }
+  else openModal(body);
+}
+function renderGame(){
+  if(UI.mode!=='challenge'||UI.screen!=='game') return;
+  const p=curP(), human=p.human&&!G.over, viewer=G.players[G.viewer];
+  const [x,y]=G.B.slots; const sel=G.sel!=null?G.tasks[G.sel]:null;
+  main.innerHTML=levelTop(5)+`
+  <div class="flex flex-wrap gap-2 mb-3">${G.players.map((q,i)=>`<div class="px-3 py-2 rounded-xl border-[3px] ${i===G.turn&&!G.over?'border-blue-600 bg-blue-50 pulse-ring':'border-slate-400 bg-white'} font-black flex items-center gap-2">
+      <i data-lucide="${q.human?'user':'bot'}" class="w-5 h-5"></i>${q.name}<span class="text-sm text-slate-500">手牌 ${q.hand.length}</span><span class="text-xl text-blue-700">${q.score}</span>分</div>`).join('')}
+    <div class="ml-auto self-center font-black text-slate-600">第 ${G.round}/${G.rounds} 局・牌堆剩 ${G.deck.length} 張</div></div>
+  <div class="grid lg:grid-cols-[1fr_auto_1fr] gap-4">
+    <div class="panel p-3"><div class="font-black mb-2">任務卡（點一張）</div>
+      <div class="flex flex-wrap gap-3">${G.tasks.map((t,i)=>`<div class="tcard ${G.sel===i?'sel':''} ${human&&!G.staged.length?'':'dis'}" onclick="gSelTask(${i})"><div class="t">任務</div><div class="r">${t[0]}:${t[1]}</div><div class="t">最簡 ${t[0]/gcd(t[0],t[1])}:${t[1]/gcd(t[0],t[1])}</div></div>`).join('')}</div>
+      <div class="text-xs font-bold text-slate-500 mt-2">完成的任務卡放回任務牌堆最下面。</div>
+    </div>
+    <div class="panel p-3 flex flex-col items-center gap-2 min-w-[260px]">
+      <div class="font-black">遊戲盤${G.msg?`：<span class="text-blue-700">${G.msg}</span>`:''}</div>
+      ${sel?`<div class="tcard tbig"><div class="num a">${sel[0]}</div><div class="text-4xl">:</div><div class="num b">${sel[1]}</div></div>`:`<div class="h-[70px] flex items-center font-bold text-slate-400">${human?'← 先選一張任務卡':'等待中…'}</div>`}
+      <div class="flex gap-3 mt-6">${slotHTML(0,x)}<div class="self-center text-4xl font-black">:</div>${slotHTML(1,y)}</div>
+      ${G.staged.length?`<div class="flex flex-wrap gap-2 justify-center mt-1">${G.staged.map(s=>`<div class="flex items-center gap-1 bg-green-50 border-2 border-green-500 rounded-xl p-1">${cardHTML(s[0],{mini:1,nodrag:1})}<b>:</b>${cardHTML(s[1],{mini:1,nodrag:1})}</div>`).join('')}</div>`:''}
+      ${human?`<div class="flex flex-wrap gap-2 justify-center mt-1">
+        <button class="btn btn-green" onclick="gCheck()"><i data-lucide="check" class="w-5 h-5"></i>確認這組</button>
+        <button class="btn btn-blue" onclick="gDone()" ${G.staged.length?'':'disabled'}><i data-lucide="flag" class="w-5 h-5"></i>完成任務</button>
+        <button class="btn btn-yellow" onclick="gHint()"><i data-lucide="lightbulb" class="w-5 h-5"></i>提示</button>
+        <button class="btn btn-gray" onclick="gPass()" ${G.staged.length?'disabled':''}><i data-lucide="skip-forward" class="w-5 h-5"></i>PASS</button></div>`:''}
+    </div>
+    <div class="panel p-3"><div class="font-black mb-2">桌面公用牌（大家都可以用）</div>
+      <div class="zone" data-drop="table">${G.table.map(c=>cardHTML(c,{nodrag:!human})).join('')}</div>
+      <div class="flex items-center gap-2 mt-2 font-bold text-slate-600">${G.deck.length?backHTML():''} 抽牌堆 ${G.deck.length} 張</div>
+    </div>
+  </div>
+  <div id="gHint" class="mt-3">${G.hint||''}</div>
+  <div class="panel p-3 mt-3"><div class="font-black mb-2 flex items-center gap-2"><i data-lucide="hand" class="w-5 h-5"></i>${viewer.name} 的手牌 ${human?'（拖曳到遊戲盤，或點一下放入）':'（等待其他玩家…）'}</div>
+    <div class="zone" data-drop="hand">${G.curtain?'':(human?G.B.zones.hand:viewer.hand).map(c=>cardHTML(c,{nodrag:!human})).join('')}</div></div>
+  <div class="panel p-3 mt-3 text-base"><div class="font-black mb-1">對局紀錄</div><div class="max-h-32 overflow-auto space-y-1 font-bold text-slate-700">${G.log.slice(0,12).map(s=>`<div>・${s}</div>`).join('')}</div></div>
+  ${G.curtain?`<div class="fixed inset-0 z-40 bg-slate-900/80 flex items-center justify-center"><div class="panel p-8 text-center pop"><div class="text-3xl font-black mb-4">輪到 ${p.name} 了！</div><div class="font-bold mb-4">其他人請不要偷看手牌喔 🙈</div><button class="btn btn-orange text-2xl" onclick="G.curtain=false;renderGame()">我準備好了</button></div></div>`:''}`;
+  if(human){ DND.handler={drop:(id,z)=>{bDrop(G.B,id,z);renderGame();},tap:id=>{bTap(G.B,id);renderGame();}}; bindDrag(main); }
+  else DND.handler=null;
+  animateBars(main); icons();
+}
+
+/* ============================================================
+   學習診斷小結
+   ============================================================ */
+function diagData(){
+  const rows=LEVELS.map(l=>{const s=P.lv[l.id]; return {...l,...s,stars:P.stars[l.id]||0,done:!!P.done[l.id],acc:s.t?Math.round((s.t-s.e)/s.t*100):null};});
+  const mis=Object.entries(P.mis).map(([k,v])=>({k,v,...MIS[k]})).sort((a,b)=>b.v-a.v);
+  const most=rows.slice().sort((a,b)=>b.t-a.t)[0];
+  const weak=rows.filter(r=>r.t>0).sort((a,b)=>(b.e/b.t)-(a.e/a.t)||b.e-a.e)[0];
+  const mins=Math.round((Date.now()-P.start)/60000);
+  return {rows,mis,most,weak,mins};
+}
+function openDiag(){
+  const d=diagData(); const maxM=Math.max(1,...d.mis.map(m=>m.v)); const top=d.mis.filter(m=>m.v>0).slice(0,2);
+  const stars=LEVELS.reduce((s,l)=>s+(P.stars[l.id]||0),0);
+  openModal(`
+  <div class="flex items-center justify-between mb-3"><div class="text-2xl font-black flex items-center gap-2"><i data-lucide="clipboard-list" class="w-7 h-7"></i>學習診斷小結</div>
+    <button class="btn btn-gray !p-2 noprint" onclick="closeModal()"><i data-lucide="x" class="w-6 h-6"></i></button></div>
+  <div class="flex flex-wrap gap-3 mb-3 font-bold">
+    <div class="px-3 py-2 rounded-xl bg-slate-100 border-2 border-slate-400">闖關者：<input class="border-b-2 border-slate-700 bg-transparent w-32 font-black" value="${P.name||''}" placeholder="姓名/座號" onchange="P.name=this.value.trim();save()"></div>
+    <div class="px-3 py-2 rounded-xl bg-slate-100 border-2 border-slate-400">完成 ${LEVELS.filter(l=>P.done[l.id]).length}/5 關</div>
+    <div class="px-3 py-2 rounded-xl bg-amber-100 border-2 border-amber-500">★ ${stars}/15</div>
+    <div class="px-3 py-2 rounded-xl bg-slate-100 border-2 border-slate-400">學習時間約 ${d.mins} 分</div>
+    <div class="px-3 py-2 rounded-xl bg-slate-100 border-2 border-slate-400">探究區操作 ${P.explore} 次</div>
+  </div>
+  <table class="w-full text-base border-[3px] border-slate-900 mb-4"><tr class="bg-slate-900 text-white"><th class="p-2 text-left">關卡／概念</th><th>星星</th><th>嘗試</th><th>錯誤</th><th>提示</th><th>正確率</th></tr>
+    ${d.rows.map(r=>`<tr class="border-t-2 border-slate-300 text-center ${d.most&&d.most.t>0&&r.id===d.most.id?'bg-sky-50':''}"><td class="p-2 text-left font-bold">第${r.id}關 ${r.name}<div class="text-xs text-slate-500">${r.concept}</div></td><td>${starStr(r.stars)}</td><td class="font-black">${r.t}</td><td class="font-black text-rose-600">${r.e}</td><td>${r.h}</td><td class="font-black">${r.acc==null?'－':r.acc+'%'}</td></tr>`).join('')}
+  </table>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div><div class="font-black mb-2">迷思概念觸發次數</div>
+      ${d.mis.map(m=>`<div class="mb-2"><div class="flex justify-between text-sm font-bold"><span>${m.name}</span><span>${m.v} 次</span></div>
+      <div class="h-4 bg-slate-100 rounded-full border border-slate-400 overflow-hidden"><div class="h-full ${m.v===maxM&&m.v>0?'bg-rose-500':'bg-sky-500'}" style="width:${m.v/maxM*100}%"></div></div></div>`).join('')}</div>
+    <div class="space-y-2 font-bold">
+      <div class="p-3 rounded-xl bg-sky-50 border-2 border-sky-400">📌 嘗試最多次的概念：${d.most&&d.most.t>0?`第${d.most.id}關「${d.most.concept}」（${d.most.t} 次）`:'尚無紀錄'}</div>
+      <div class="p-3 rounded-xl bg-rose-50 border-2 border-rose-400">⚠️ 錯誤率最高：${d.weak&&d.weak.e>0?`第${d.weak.id}關「${d.weak.concept}」（錯 ${d.weak.e}/${d.weak.t}）`:'目前沒有明顯弱點 👍'}</div>
+      ${top.length?top.map(m=>`<div class="p-3 rounded-xl bg-amber-50 border-2 border-amber-400"><div class="font-black">🧭 ${m.name}（${m.v} 次）</div><div class="text-sm">${m.tip}</div></div>`).join(''):'<div class="p-3 rounded-xl bg-green-50 border-2 border-green-400">尚未觸發迷思概念，表現穩定！</div>'}
+    </div>
+  </div>
+  <div class="flex flex-wrap gap-3 mt-4 noprint">
+    <button class="btn btn-blue" onclick="copyDiag()"><i data-lucide="copy" class="w-5 h-5"></i>複製文字摘要</button>
+    <button class="btn btn-gray" onclick="window.print()"><i data-lucide="printer" class="w-5 h-5"></i>列印</button>
+    <button class="btn btn-gray ml-auto" onclick="resetAll()"><i data-lucide="trash-2" class="w-5 h-5"></i>清除紀錄（換下一位）</button>
+  </div>`);
+}
+function copyDiag(){
+  const d=diagData();
+  const txt=[`【比例接龍 學習診斷】${P.name||'(未填姓名)'}　${new Date().toLocaleString('zh-TW')}`,
+    `完成 ${LEVELS.filter(l=>P.done[l.id]).length}/5 關，星星 ${LEVELS.reduce((s,l)=>s+(P.stars[l.id]||0),0)}/15，學習約 ${d.mins} 分，探究操作 ${P.explore} 次`,
+    ...d.rows.map(r=>`第${r.id}關 ${r.name}：★${r.stars}　嘗試${r.t}　錯誤${r.e}　提示${r.h}　正確率${r.acc==null?'-':r.acc+'%'}`),
+    `迷思概念：`+d.mis.map(m=>`${m.name}${m.v}`).join('、'),
+    `嘗試最多：${d.most&&d.most.t?d.most.concept:'無'}；錯誤率最高：${d.weak&&d.weak.e?d.weak.concept:'無'}`].join('\n');
+  const done=()=>toast('已複製，可貼到表單或聯絡簿','good');
+  if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(txt).then(done,()=>fallbackCopy(txt,done)); else fallbackCopy(txt,done);
+}
+function fallbackCopy(txt,cb){ const t=document.createElement('textarea'); t.value=txt; document.body.appendChild(t); t.select(); try{document.execCommand('copy');cb();}catch(e){alert(txt);} t.remove(); }
+function resetAll(){ if(!confirm('確定清除所有闖關紀錄嗎？（無法復原）')) return; P=freshP(); save(); closeModal(); UI.screen='home'; renderMain(); toast('紀錄已清除','info'); }
+
+/* 啟動 */
+$('modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal(); });
+renderMain();
+</script>
+</body>
+</html>
